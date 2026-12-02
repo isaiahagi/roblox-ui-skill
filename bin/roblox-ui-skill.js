@@ -4,47 +4,72 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const args = new Set(process.argv.slice(2));
-const skillName = "roblox-ui";
 const packageRoot = path.resolve(__dirname, "..");
+const SKILLS = ["roblox-ui", "roblox-ui-review"];
+const CRITIC = "roblox-ui-critic.md";
 
 function printHelp() {
   console.log(`
 roblox-ui-skill
 
 Usage:
-  npx roblox-ui-skill --codex
-  npx roblox-ui-skill --claude
-  npx roblox-ui-skill --claude-upload
+  roblox-ui-skill --claude            Install for Claude Code (~/.claude)
+  roblox-ui-skill --codex             Install for Codex (~/.agents)
+  roblox-ui-skill --all               Both
+  roblox-ui-skill --claude-upload     Create ZIPs for claude.ai skill upload
 
 Options:
-  --codex          Install globally for Codex
-  --claude         Install globally for Claude Code
-  --claude-upload  Create a ZIP for Claude web/desktop skill upload
-  --claude-web     Alias for --claude-upload
-  --help           Show this help message
+  --project [dir]   Install into a project (dir/.claude, dir/.agents) instead
+                    of your home folder. Defaults to the current folder.
+  --claude-web      Alias for --claude-upload
+  --help            Show this help
+
+An existing install is moved to a "skill-backups" folder, never deleted.
 `);
 }
 
-function copyEntry(name, targetRoot) {
-  const source = path.join(packageRoot, name);
-  const target = path.join(targetRoot, name);
-
-  if (!fs.existsSync(source)) return;
-
-  fs.cpSync(source, target, { recursive: true, force: true });
+function timestamp() {
+  return new Date().toISOString().replace(/[:.]/g, "-");
 }
 
-function install(targetRoot, agentName) {
-  fs.rmSync(targetRoot, { recursive: true, force: true });
-  fs.mkdirSync(targetRoot, { recursive: true });
+// Moves an existing file or folder out of the way, outside the skills folder so
+// it is not picked up as a second copy of the skill.
+function backUp(target, base) {
+  if (!fs.existsSync(target)) return;
+  const backups = path.join(base, "skill-backups");
+  fs.mkdirSync(backups, { recursive: true });
+  const destination = path.join(backups, `${path.basename(target)}-${timestamp()}`);
+  fs.renameSync(target, destination);
+  console.log(`  Previous copy moved to ${destination}`);
+}
 
-  for (const entry of ["SKILL.md", "rules", "styles", "examples"]) {
-    copyEntry(entry, targetRoot);
+function installSkills(base, agentName) {
+  for (const skill of SKILLS) {
+    const source = path.join(packageRoot, "skills", skill);
+    const target = path.join(base, "skills", skill);
+
+    backUp(target, base);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.cpSync(source, target, { recursive: true });
+    console.log(`✓ ${skill} installed for ${agentName}`);
+    console.log(`  ${target}`);
   }
+}
 
-  console.log(`✓ Installed roblox-ui for ${agentName}`);
-  console.log(`  ${targetRoot}`);
+function installClaude(root) {
+  const base = path.join(root, ".claude");
+  installSkills(base, "Claude Code");
+
+  const target = path.join(base, "agents", CRITIC);
+  backUp(target, base);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(path.join(packageRoot, "agents", CRITIC), target);
+  console.log("✓ roblox-ui-critic agent installed");
+  console.log(`  ${target}`);
+}
+
+function installCodex(root) {
+  installSkills(path.join(root, ".agents"), "Codex");
 }
 
 function makeCrcTable() {
@@ -53,7 +78,7 @@ function makeCrcTable() {
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[n] = c >>> 0;
   }
@@ -75,58 +100,26 @@ function crc32(buffer) {
 
 function dosDateTime(date = new Date()) {
   const year = Math.max(1980, date.getFullYear());
-
-  const time =
-    (date.getHours() << 11) |
-    (date.getMinutes() << 5) |
-    Math.floor(date.getSeconds() / 2);
-
-  const day =
-    ((year - 1980) << 9) |
-    ((date.getMonth() + 1) << 5) |
-    date.getDate();
+  const time = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+  const day = ((year - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
 
   return { time, day };
 }
 
-function collectFiles(source, zipBase) {
-  const files = [];
-
-  function walk(current, relative = "") {
-    const stat = fs.statSync(current);
-
-    if (stat.isDirectory()) {
-      for (const name of fs.readdirSync(current)) {
-        walk(path.join(current, name), path.join(relative, name));
-      }
-      return;
+function collectFiles(current, zipPath, entries) {
+  if (fs.statSync(current).isDirectory()) {
+    for (const name of fs.readdirSync(current)) {
+      collectFiles(path.join(current, name), `${zipPath}/${name}`, entries);
     }
-
-    files.push({
-      source: current,
-      name: path.posix.join(zipBase, relative.split(path.sep).join("/"))
-    });
+    return entries;
   }
 
-  walk(source);
-  return files;
+  entries.push({ source: current, name: zipPath });
+  return entries;
 }
 
-function createZip(outputPath) {
-  const entries = [
-    {
-      source: path.join(packageRoot, "SKILL.md"),
-      name: `${skillName}/skill.md`
-    }
-  ];
-
-  for (const dir of ["rules", "styles", "examples"]) {
-    const source = path.join(packageRoot, dir);
-    if (fs.existsSync(source)) {
-      entries.push(...collectFiles(source, `${skillName}/${dir}`));
-    }
-  }
-
+// Stored (uncompressed) ZIP, so no dependencies are needed.
+function createZip(outputPath, entries) {
   const localParts = [];
   const centralParts = [];
   let offset = 0;
@@ -134,7 +127,7 @@ function createZip(outputPath) {
 
   for (const entry of entries) {
     const data = fs.readFileSync(entry.source);
-    const name = Buffer.from(entry.name.replace(/\\/g, "/"), "utf8");
+    const name = Buffer.from(entry.name, "utf8");
     const crc = crc32(data);
 
     const local = Buffer.alloc(30);
@@ -163,11 +156,6 @@ function createZip(outputPath) {
     central.writeUInt32LE(data.length, 20);
     central.writeUInt32LE(data.length, 24);
     central.writeUInt16LE(name.length, 28);
-    central.writeUInt16LE(0, 30);
-    central.writeUInt16LE(0, 32);
-    central.writeUInt16LE(0, 34);
-    central.writeUInt16LE(0, 36);
-    central.writeUInt32LE(0, 38);
     central.writeUInt32LE(offset, 42);
     centralParts.push(central, name);
 
@@ -178,54 +166,72 @@ function createZip(outputPath) {
   const end = Buffer.alloc(22);
 
   end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(0, 4);
-  end.writeUInt16LE(0, 6);
   end.writeUInt16LE(entries.length, 8);
   end.writeUInt16LE(entries.length, 10);
   end.writeUInt32LE(centralDirectory.length, 12);
   end.writeUInt32LE(offset, 16);
-  end.writeUInt16LE(0, 20);
 
-  fs.writeFileSync(
-    outputPath,
-    Buffer.concat([...localParts, centralDirectory, end])
-  );
+  fs.writeFileSync(outputPath, Buffer.concat([...localParts, centralDirectory, end]));
 }
 
 function buildClaudeUpload() {
-  const outputPath = path.resolve(process.cwd(), "roblox-ui-claude.zip");
-  createZip(outputPath);
-
-  console.log("✓ Created Claude upload ZIP");
-  console.log(`  ${outputPath}`);
+  for (const skill of SKILLS) {
+    const outputPath = path.resolve(process.cwd(), `${skill}.zip`);
+    createZip(outputPath, collectFiles(path.join(packageRoot, "skills", skill), skill, []));
+    console.log(`✓ ${outputPath}`);
+  }
   console.log("");
-  console.log("Claude: Customize → Skills → Add → Create skill → Upload a skill");
+  console.log("In claude.ai: Customize → Skills → add a skill → upload each ZIP.");
 }
 
-if (args.has("--help") || args.size === 0) {
-  printHelp();
-  process.exit(0);
+function parse(argv) {
+  const options = { claude: false, codex: false, upload: false, project: null, help: argv.length === 0 };
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--claude") options.claude = true;
+    else if (arg === "--codex") options.codex = true;
+    else if (arg === "--all") options.claude = options.codex = true;
+    else if (arg === "--claude-upload" || arg === "--claude-web") options.upload = true;
+    else if (arg === "--help" || arg === "-h") options.help = true;
+    else if (arg === "--project") {
+      const next = argv[i + 1];
+      if (next && !next.startsWith("--")) {
+        options.project = path.resolve(next);
+        i++;
+      } else {
+        options.project = process.cwd();
+      }
+    } else {
+      throw new Error(`Unknown option: ${arg}`);
+    }
+  }
+
+  return options;
 }
 
-const selected = [
-  args.has("--claude") ? "claude" : null,
-  args.has("--codex") ? "codex" : null,
-  (args.has("--claude-upload") || args.has("--claude-web")) ? "claude-upload" : null
-].filter(Boolean);
+function main() {
+  const options = parse(process.argv.slice(2));
 
-if (selected.length !== 1) {
-  console.error("Choose exactly one target: --codex, --claude, or --claude-upload");
-  process.exit(1);
+  if (options.help) {
+    printHelp();
+    return;
+  }
+
+  if (!options.claude && !options.codex && !options.upload) {
+    throw new Error("Choose a target: --claude, --codex, --all or --claude-upload");
+  }
+
+  const root = options.project ?? os.homedir();
+
+  if (options.claude) installClaude(root);
+  if (options.codex) installCodex(root);
+  if (options.upload) buildClaudeUpload();
 }
 
-if (selected[0] === "claude") {
-  install(path.join(os.homedir(), ".claude", "skills", skillName), "Claude Code");
-}
-
-if (selected[0] === "codex") {
-  install(path.join(os.homedir(), ".agents", "skills", skillName), "Codex");
-}
-
-if (selected[0] === "claude-upload") {
-  buildClaudeUpload();
+try {
+  main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }

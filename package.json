@@ -1,16 +1,16 @@
 {
   "name": "roblox-ui-skill",
-  "version": "0.1.0",
-  "description": "A Roblox UI/UX skill for Claude, Codex, and coding agents.",
+  "version": "0.2.0",
+  "description": "Anti-slop Roblox UI skills for Claude Code and Codex, with a linter, runtime audit and Luau UI kit.",
   "license": "MIT",
   "author": "Izzy",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/izzyfrm/roblox-ui-skill.git"
+    "url": "git+https://github.com/isaiahagi/roblox-ui-skill.git"
   },
-  "homepage": "https://github.com/izzyfrm/roblox-ui-skill#readme",
+  "homepage": "https://github.com/isaiahagi/roblox-ui-skill#readme",
   "bugs": {
-    "url": "https://github.com/izzyfrm/roblox-ui-skill/issues"
+    "url": "https://github.com/isaiahagi/roblox-ui-skill/issues"
   },
   "keywords": [
     "roblox",
@@ -20,20 +20,28 @@
     "ai",
     "skill",
     "claude",
+    "claude-code",
     "codex",
     "luau",
-    "game-ui"
+    "game-ui",
+    "anti-slop",
+    "linter"
   ],
   "bin": {
-    "roblox-ui-skill": "bin/roblox-ui-skill.js"
+    "roblox-ui-skill": "bin/roblox-ui-skill.js",
+    "roblox-slop-lint": "skills/roblox-ui/scripts/slop-lint.mjs"
+  },
+  "scripts": {
+    "lint:ui": "node skills/roblox-ui/scripts/slop-lint.mjs"
   },
   "files": [
+    ".claude-plugin/",
+    "agents/",
     "bin/",
-    "SKILL.md",
-    "rules/",
-    "styles/",
+    "skills/",
     "examples/",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "engines": {
