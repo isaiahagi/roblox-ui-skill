@@ -1,37 +1,56 @@
-# Prompt Examples
+# Prompts
+
+Say which game, what the screen is for, and what must not break. Attach screenshots if you have them.
 
 ## Upgrade existing UI
 
 ```text
-Use the Roblox UI skill.
-
-Inspect the existing interface first and preserve all working functionality. Then improve hierarchy, spacing, icons, responsiveness, and interaction feedback.
-
-Do not replace it with generic AI-looking cards. Keep the game's identity and make the result clearly better on PC, mobile, and console.
+Use the roblox-ui skill. Upgrade my lobby UI.
+Inspect it first and list what must keep working. Write the design brief and show it to me before styling.
+Keep every button and remote working. It has to work on phone and gamepad.
 ```
 
-## Cartoon game
+## Build a new screen
 
 ```text
-Use the Roblox UI skill with the cartoon preset.
-
-Upgrade the lobby UI to feel like a polished cartoon multiplayer brawler. Keep gameplay clear, use stronger silhouettes and icons, and add short responsive animations.
-
-Preserve all existing buttons and scripts.
+Use the roblox-ui skill to build a pet inventory for my simulator.
+Most players are on phones. Blockout first, then style it from the world's own materials.
 ```
 
-## Debug pass
+## Match a reference
 
 ```text
-Use the Roblox UI skill and audit the entire interface.
-
-Fix clipping, bad AnchorPoints, inconsistent spacing, mobile overflow, text sizing, ZIndex issues, controller navigation, and conflicting tweens before changing the visuals.
+Use the roblox-ui skill. Match the layout and level of detail of this screenshot, with our own colors and art.
+List which layers you will follow before you build.
 ```
 
-## Mobile + console
+## Phone and console pass
 
 ```text
-Use the Roblox UI skill.
+Use the roblox-ui skill. Keep the desktop identity but do a real phone and gamepad pass:
+safe areas, 44 px targets, thumb reach, selection order, B to go back.
+```
 
-Keep the desktop identity, but create a proper mobile and console pass. Do not simply shrink the desktop UI. Fix touch targets, safe areas, text constraints, scrolling, and gamepad focus states.
+## Fix a bug
+
+```text
+Use the roblox-ui skill. The shop button stops working after respawn. Fix the cause only, no redesign.
+```
+
+## Review only
+
+```text
+Use the roblox-ui-review skill on all UI. Do not edit. Give me the verdict, the score and the fix order.
+```
+
+## Review with fresh eyes (Claude Code)
+
+```text
+Use the roblox-ui-critic agent to review the shop you just built.
+```
+
+## Fast pass without testing
+
+```text
+Use the roblox-ui skill. Don't playtest, my testers will. Tell me exactly what is unverified.
 ```
