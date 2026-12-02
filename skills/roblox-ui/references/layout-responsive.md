@@ -1,53 +1,133 @@
-# Responsive Roblox UI
+# Layout and responsive behavior
 
-Responsive Roblox UI is not "use Scale everywhere."
+Responsive Roblox UI is not "use Scale everywhere". It is keeping the game visible and the controls usable across screens, safe areas and inputs.
 
-The goal is to preserve usability across aspect ratios, resolutions, safe areas, and input methods.
+## The screen is not empty
 
-## General
+| Region | Owner |
+|---|---|
+| Top bar | Roblox buttons; the free space is `GuiService.TopbarInset` |
+| Top right | Default player list on desktop |
+| Top left | Chat window |
+| Bottom center | Backpack hotbar |
+| Bottom left (touch) | Thumbstick; with the dynamic thumbstick, much of the lower left |
+| Bottom right (touch) | Jump button, plus tool and context buttons |
+| Edges | Notches, rounded corners, TV overscan |
 
-- Prefer Scale for large structural sizing and positioning.
-- Use Offset for smaller fixed details such as padding, icons, borders, and minimum dimensions.
-- Use AnchorPoint intentionally.
-- Use UIAspectRatioConstraint when a visual must keep its shape.
-- Use UISizeConstraint to prevent absurd sizes.
-- Use UITextSizeConstraint when scaled text needs bounds.
-- Use UIListLayout/UIGridLayout for repeated children.
-- Use ScrollingFrame when content can exceed available space.
+Hide a default CoreGui only when you replace what it does:
 
-## Desktop
+```luau
+game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+```
 
-Use available space without stretching compact menus across the entire screen.
+The default jump button is roughly 70 px on screens whose short side is 500 or less and 120 px on larger ones. Do not hardcode that: read the real button under `PlayerGui.TouchGui` at runtime if you arrange around it.
 
-Hover may enhance controls, but important information cannot depend on hover.
+## ScreenGui setup
 
-## Mobile
+```luau
+local gui = Instance.new("ScreenGui")
+gui.Name = "HUD"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+gui.DisplayOrder = 10
+gui.Parent = playerGui
+```
 
-Do not treat mobile as a smaller desktop layout.
+| `ScreenInsets` | Use for |
+|---|---|
+| `CoreUISafeInsets` (default) | Anything the player reads or taps |
+| `DeviceSafeInsets` | Content that may sit under the Roblox top bar but not under a notch |
+| `TopbarSafeInsets` | Buttons placed inside the free top bar strip |
+| `None` | Full-bleed backgrounds, scrims and vignettes only |
 
-- prioritize gameplay visibility
-- use touch-friendly controls
-- avoid tiny close/settings buttons
-- keep UI away from Roblox touch controls
-- respect unsafe areas
-- collapse multi-column layouts when needed
-- scroll instead of shrinking content into unreadability
+Use the same inset mode on guis whose elements must line up; mixing them offsets elements by about the top bar height.
 
-Test both tall and wide phone layouts.
+Suggested `DisplayOrder`: HUD 10, scrim 20, windows 30, toasts 40, loading screen 100.
 
-## Tablet
+## Sizing strategy
 
-Tablet can use desktop-like composition, but controls still need touch-friendly sizing.
+**One scaled root per ScreenGui.** The root is `1/s` of the screen and carries `UIScale = s`, so it covers exactly the screen while everything inside is authored in design pixels. See [../assets/kit/Layers.luau](../assets/kit/Layers.luau).
 
-## Console
+```luau
+root.Size = UDim2.fromScale(1 / s, 1 / s)
+uiScale.Scale = s
+```
 
-- make relevant controls Selectable
-- establish sensible selection navigation
-- make focused state obvious
-- avoid hover-only interactions
-- keep modal flows usable with a gamepad
-- avoid pointer-precision layouts
+Inside the root:
 
-## Review
+- offsets for sizes, padding and gaps (they scale with the root);
+- scale for anchoring to edges and centers;
+- `AnchorPoint` matching the side you position from. A bottom-right button uses `AnchorPoint (1, 1)`, `Position UDim2.new(1, -16, 1, -16)`.
 
-Before finishing, resize the Studio viewport and check narrow mobile, standard desktop, wide desktop, scrolling, text wrapping, touch states, and controller navigation.
+Pure Scale sizing distorts across aspect ratios. Pure Offset without a scaled root breaks across resolutions.
+
+**Windows** fill what is available up to a design maximum, and their content scrolls:
+
+```luau
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.Size = UDim2.new(1, -24, 1, -24)
+
+local limit = Instance.new("UISizeConstraint")
+limit.MaxSize = Vector2.new(720, 460)
+limit.Parent = panel
+```
+
+## Layout objects
+
+| Need | Use | Watch for |
+|---|---|---|
+| Row or column | `UIListLayout` | Set `SortOrder = LayoutOrder`; name order puts `Row10` before `Row2` |
+| "Label grows, button stays" | `UIListLayout` with `UIFlexItem` | Flex needs a bounded parent on that axis |
+| Wrapping chips | `UIListLayout.Wraps` | |
+| Item grid | `UIGridLayout` | Compute cell size from the container width to get N columns |
+| Stat table | `UITableLayout` | |
+| Pages or tabs | `UIPageLayout` | |
+| Content-sized box | `AutomaticSize` | Do not give children Scale size on the same axis |
+| Long content | `ScrollingFrame` | `AutomaticCanvasSize = Y`, `CanvasSize = UDim2.new()`, padding so focus rings are not clipped |
+
+A layout object overrides `Position`. To animate an item inside one, animate a child of it, or a `UIScale`.
+
+## Device classes
+
+Check at least these:
+
+| Class | Sizes to check | Composition |
+|---|---|---|
+| Phone landscape | 844x390, 667x375 | Two thumb zones, one column per window, few HUD items |
+| Phone portrait (if allowed) | 390x844 | Stack; actions at the bottom |
+| Tablet | 1180x820, 1024x768 | Desktop composition with touch-sized controls |
+| Desktop | 1366x768, 1920x1080 | Compact; do not stretch menus across the screen |
+| Wide | 2560x1080 | Cap window widths; keep HUD from drifting to unreachable corners |
+| TV | 1920x1080 viewed far away | About 10% larger, wider edge margins, gamepad only |
+
+**A phone is not a small desktop.** Drop columns, move secondary information into a window, move actions to the thumbs, remove decoration, make the primary action bigger. If you do not want portrait, set `StarterGui.ScreenOrientation` instead of shipping a broken portrait layout.
+
+Guard against startup: `Camera.ViewportSize` can be 1x1 for a moment. Recompute when it changes.
+
+## HUD zones (landscape phone)
+
+```text
++----------------------------------------------------------+
+| [roblox]     objective / timer (short)       currency    |
+|                                                          |
+| menu                                                     |
+| entries              KEEP CLEAR                tracker   |
+| (3 to 5)            (center third)                       |
+|                                                          |
+|  thumbstick        health / hotbar        actions  jump  |
++----------------------------------------------------------+
+```
+
+Budgets: persistent HUD covers 15% of the screen or less, nothing persistent in the center third, 5 persistent buttons or fewer.
+
+Show things when they matter. A health bar can appear when damaged; an objective can collapse after a few seconds.
+
+## Before calling layout done
+
+- Every size in the table above: nothing clipped, overlapped or off-screen.
+- Longest realistic strings: a 20-character display name, a 9-digit balance, a translation about 40% longer.
+- Zero items, one item, 200 items.
+- Window open while the character dies and respawns.
+- Rotate or resize while a window is open.
