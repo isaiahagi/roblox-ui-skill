@@ -1,0 +1,14 @@
+{
+  "name": "roblox-ui-skill",
+  "description": "Roblox UI skills for Claude Code",
+  "owner": {
+    "name": "Izzy"
+  },
+  "plugins": [
+    {
+      "name": "roblox-ui",
+      "source": "./",
+      "description": "Build and review Roblox UI that does not look AI-generated."
+    }
+  ]
+}

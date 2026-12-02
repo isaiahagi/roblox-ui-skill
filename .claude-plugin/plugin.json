@@ -1,0 +1,12 @@
+{
+  "name": "roblox-ui",
+  "version": "0.2.0",
+  "description": "Build and review Roblox UI that does not look AI-generated: gated design workflow, anti-slop catalog, linter, runtime audit and Luau UI kit.",
+  "author": {
+    "name": "Izzy"
+  },
+  "homepage": "https://github.com/isaiahagi/roblox-ui-skill#readme",
+  "repository": "https://github.com/isaiahagi/roblox-ui-skill",
+  "license": "MIT",
+  "keywords": ["roblox", "luau", "ui", "ux", "game-ui", "anti-slop"]
+}
