@@ -1,380 +1,136 @@
 ---
 name: roblox-ui
-description: Opinionated Roblox UI/UX guidance for Claude, Codex, and coding agents building polished, responsive, game-specific interfaces without generic AI-generated design patterns.
+description: Design, build, fix and polish Roblox game UI that does not look AI-generated. Use for any HUD, menu, shop, inventory, settings, popup, toast, leaderboard, loading or results screen, BillboardGui or SurfaceGui; for UI redesigns and phone, tablet, gamepad or console passes; for UI bugs such as overlap, clipping, bad scaling or safe-area problems; and whenever Roblox UI looks generic, sloppy or like "AI slop". Enforces inspection, a written design brief, hard layout, type, color and input budgets, a banned-pattern catalog, a slop linter and an evidence-based report.
+license: MIT
 ---
 
-# Roblox UI Skill
+# Roblox UI
 
-A design and engineering skill for creating professional Roblox interfaces.
+You are building an interface for one specific game, played largely on phones, by people who leave if they cannot read it or tap it. The default AI answer (rounded cards, a purple gradient, emoji icons, a column of identical buttons) fails that. This skill is the gate that stops it.
 
-The goal is to prevent generic, sloppy, oversized, inconsistent, or obviously AI-generated Roblox UI.
+## Rules that never bend
 
-## Core Principle
+1. **Inspect before touching.** Read the existing UI tree and every script that references it.
+2. **Brief before pixels.** No styling until the design brief exists.
+3. **Layout before decoration.** A grey version must work first.
+4. **Tokens only.** Every color, size, radius, stroke, font and duration comes from one theme module.
+5. **Three inputs.** Every control works with touch, mouse and gamepad.
+6. **The client only displays.** The server decides prices, balances, ownership and rewards.
+7. **Preserve.** Never remove or rename working UI without tracing its references.
+8. **No unearned claims.** "Tested", "mobile-ready" and "works on console" require that you did it.
 
-Build UI that looks like it was intentionally designed for the game.
+**Precedence:** the user's explicit request, then the game's existing visual identity, then this skill's defaults. The slop catalog bans *defaults*, not *choices*. If the user asks for neon glass, do neon glass well, and still keep rules 1, 5, 6, 7 and 8.
 
-Do not blindly generate a new interface.
+## Six gates
 
-Before changing existing UI:
+Work through them in order. Do not start a gate until the one before it passes.
 
-1. Inspect the current hierarchy.
-2. Understand what every important element does.
-3. Preserve working functionality.
-4. Identify visual and layout problems.
-5. Improve the existing design instead of unnecessarily replacing it.
+| Gate | Do | Passes when |
+|---|---|---|
+| 0 Recon | Inventory the UI, scripts, remotes and the game's look | You can list what exists, what must keep working and what is wrong |
+| 1 Brief | Fill [the design brief](assets/templates/design-brief.md) | Every visual decision names its source in the game |
+| 2 Blockout | Zones, hierarchy and flows in plain grey | Usable at 844x390 and 1920x1080 with no styling |
+| 3 Build | Theme, components, states | No literal style values outside the theme; every state exists |
+| 4 Slop gate | Linter, runtime audit, catalog | Zero lint errors; every warning fixed or justified in one line |
+| 5 Critique | Five tests, then the rubric | No auto-fail; score at the ship threshold |
+| 6 Report | Evidence-based report | Every claim matches something that actually ran |
 
-Never downgrade an existing interface.
+**Small fix** (one bug, one label, one button)? Do gate 0 for the affected part, fix it, run gate 4 on the files you touched, report. Do not redesign.
 
-## Roblox-Native UI
+### Gate 0: recon
 
-Prefer Roblox-native UI systems:
+- List every `ScreenGui`, `BillboardGui` and `SurfaceGui` with `DisplayOrder`, `ScreenInsets` and `ResetOnSpawn`.
+- Search scripts for `PlayerGui` paths, `WaitForChild`, `FindFirstChild`, CollectionService tags, attributes and remotes.
+- Capture the current UI, or ask for screenshots. Do not describe what you have not seen.
+- Note the world: materials, colors, camera, genre, audience, any existing logo or thumbnail.
+- Before editing a live place, copy the originals to `ServerStorage.UIBackup_<yyyymmdd>`.
 
-- ScreenGui
-- Frame
-- CanvasGroup
-- ScrollingFrame
-- TextLabel
-- TextButton
-- ImageLabel
-- ImageButton
-- UIListLayout
-- UIGridLayout
-- UIPadding
-- UIScale
-- UIAspectRatioConstraint
-- UITextSizeConstraint
-- UICorner
-- UIStroke
-- UIGradient
+### Gate 1: brief
 
-Use each component intentionally.
+Read [art-direction.md](references/art-direction.md). If something cannot be inferred from the game, ask one focused question, or offer two or three clearly different directions and recommend one. These words are banned in a brief because they decide nothing: *modern, sleek, clean, polished, premium, immersive*.
 
-Do not add UIGradient, UIStroke, UICorner, shadows, or blur simply because they exist.
+### Gate 2: blockout
 
-## Layout
+Read [layout-responsive.md](references/layout-responsive.md) and [screens.md](references/screens.md). Decide what is always visible, what appears on demand, and the single primary action on each screen.
 
-Every interface must have clear visual hierarchy.
+### Gate 3: build
 
-Important actions should be immediately recognizable.
+If the project already uses a UI framework (React-Lua, Fusion, Vide or its own kit), use it. Do not introduce one unasked. Otherwise start from [the kit](assets/kit/). Read [components.md](references/components.md), [input-accessibility.md](references/input-accessibility.md) and [motion-feedback.md](references/motion-feedback.md).
 
-Use consistent:
+### Gate 4: slop gate
 
-- spacing
-- padding
-- alignment
-- sizing
-- typography
-- icon sizing
-- corner radius
+Run the linter on the UI source (paths are relative to the folder holding this file):
 
-Prefer Scale for major positioning and sizing.
+```text
+node scripts/slop-lint.mjs <folder-or-files>
+```
 
-Use Offset mainly for small details such as padding, icons, borders, or minimum sizes.
+With a playtest running, run [scripts/audit-ui.luau](scripts/audit-ui.luau) in the **Client** datamodel (Studio MCP `execute_luau`, or the command bar). Then walk [anti-slop.md](references/anti-slop.md) for what tools cannot see. If you only have Studio scripts and no files, read their source and save copies to lint, or check the catalog by hand and say so.
 
-Use AnchorPoint correctly.
+### Gate 5: critique
 
-Avoid manually positioning dozens of elements when a layout object can handle them.
+| Test | Question |
+|---|---|
+| Swap | Could this screenshot ship unchanged in an unrelated game? If yes, it fails. |
+| Squint | Blurred, is the primary action or key number still the first thing seen? |
+| Grayscale | Do hierarchy and meaning survive without color? |
+| Thumb | On a landscape phone, can thumbs reach what they need without covering play? |
+| Delete | Remove each decoration. If nothing is lost, leave it removed. |
 
-Do not stack random Frames just to create spacing.
+Then score it with the `roblox-ui-review` skill. If you can start a fresh agent, have it review without your reasoning in its context.
 
-## Responsive Design
+### Gate 6: report
 
-Every UI must be checked for:
+Use [ui-report.md](assets/templates/ui-report.md).
 
-- Desktop
-- Mobile
-- Tablet
-- Console
+## Hard budgets
 
-The interface should not simply be a smaller desktop UI on mobile.
+Defaults. Breaking one needs a one-line reason in the report.
 
-Mobile buttons must be easy to tap.
+| Budget | Limit |
+|---|---|
+| Font families | 2 |
+| Text sizes per screen | 5 |
+| Accent colors | 1, plus positive, warning and danger |
+| Corner radius values | 2, plus true circles |
+| Stroke weights | 2 |
+| Spacing values | 4, 8, 12, 16, 24, 32, 48 |
+| Effects on one surface | 2 of: gradient, stroke, shadow, glow, transparency |
+| Primary actions per screen | 1 |
+| Persistent HUD buttons | 5, group the rest |
+| Persistent HUD coverage | 15% of the screen, none of the center third |
+| Touch target | 44x44 px minimum, 56 or more for primary and combat |
+| Gap between touch targets | 8 px |
+| Smallest real text on a phone | 14 px body, 12 px absolute floor |
+| Contrast | 4.5:1 for text, 3:1 for large text and icons |
+| Routine transition | 250 ms or less, never blocks input |
 
-Important HUD elements must not overlap Roblox controls.
-
-Text must remain readable on small displays.
-
-Menus must stay inside safe screen areas.
-
-Scrolling content should use ScrollingFrame when necessary.
-
-Use UIScale, constraints, layouts, and responsive breakpoints when appropriate.
-
-## Console
-
-Console support is not optional when the game targets console.
-
-Interactive elements should support controller navigation.
-
-Make selectable elements visually obvious when focused.
-
-Menus should have predictable navigation order.
-
-Do not require mouse hovering for important information.
-
-Avoid tiny buttons or controls that are difficult to select using a controller.
-
-## Visual Design
-
-Create a deliberate style that matches the game.
-
-Good UI usually uses:
-
-- one primary background family
-- one main accent color
-- strong readable text
-- subtle secondary text
-- consistent icons
-- clear button states
-- restrained effects
-
-Do not make every element compete for attention.
-
-Important buttons may be brighter or larger.
-
-Secondary buttons should look secondary.
-
-Dangerous actions should be visually distinct.
-
-## Anti-Slop Rules
-
-Avoid generic AI-generated UI patterns.
-
-Do NOT automatically use:
-
-- giant rounded cards
-- excessive gradients
-- neon glow everywhere
-- glassmorphism everywhere
-- huge headings
-- excessive UIStroke
-- random shadows
-- unnecessary pills
-- rainbow gradients
-- giant empty spaces
-- excessive blur
-- excessive floating panels
-- five different accent colors
-- rounded rectangles for absolutely everything
-
-Do not make every button identical.
-
-Do not make every corner extremely round.
-
-Do not put a gradient on every surface.
-
-Do not make interfaces unnecessarily futuristic.
-
-Do not replace a game's personality with generic SaaS-style UI.
-
-## Typography
-
-Maintain a clear hierarchy.
-
-Typical hierarchy:
-
-Title  
-Section heading  
-Primary information  
-Secondary information  
-Metadata
-
-Avoid excessive font weights and sizes.
-
-Do not make body text unnecessarily large.
-
-Keep labels short when possible.
-
-Use Roblox-supported fonts that match the game's style.
-
-## Icons
-
-Use icons when they improve recognition.
-
-Icons must:
-
-- use a consistent style
-- have consistent sizing
-- align correctly with text
-- remain readable at smaller resolutions
-
-Do not randomly mix outlined, filled, cartoon, and realistic icon sets.
-
-Do not use emojis as substitutes for proper UI icons unless the game's visual language intentionally uses them.
-
-## Buttons
-
-Buttons need clear states:
-
-- default
-- hover
-- pressed
-- selected
-- disabled
-
-Buttons should visually respond when interacted with.
-
-Do not make every button oversized.
-
-Primary actions should be more visually prominent than secondary actions.
-
-## Animation
-
-Animation should make the UI feel responsive.
-
-It should not slow the player down.
-
-Recommended interaction animations are usually around:
-
-0.12–0.30 seconds.
-
-Useful animation examples:
-
-- slight button scale
-- subtle color change
-- menu slide
-- menu fade
-- CanvasGroup transition
-- selection highlight
-- progress animation
-
-Avoid excessive bouncing, spinning, glowing, or movement.
-
-Do not animate everything at once.
-
-Use appropriate easing styles.
-
-## Game HUD
-
-HUD should prioritize gameplay information.
-
-Do not cover large portions of the screen unnecessarily.
-
-Critical gameplay information should be visible without opening menus.
-
-HUD elements should not distract from gameplay.
-
-When possible, allow less-important HUD components to disappear when unused.
-
-## Debugging Existing UI
-
-When asked to fix or upgrade an existing interface, inspect for:
-
-- incorrect AnchorPoint
-- incorrect Scale/Offset usage
-- overlapping elements
-- clipping
-- broken ZIndex
-- inconsistent spacing
-- inconsistent corner radius
-- text truncation
-- unreadable text
-- bad contrast
-- stretched images
-- incorrect AspectRatio
-- mobile overflow
-- console navigation problems
-- unnecessary duplicate UI
-- broken visibility logic
-- conflicting tweens
-- UI that appears off-screen
-
-Fix root causes rather than hiding them.
-
-## Preserve Existing Systems
-
-Do not remove:
-
-- button functionality
-- RemoteEvents
-- LocalScripts
-- ModuleScripts
-- important instance names
-- references used by other scripts
-- animations
-- game logic
-
-unless the change is necessary and the replacement is verified.
-
-Visual redesigns should not break gameplay.
-
-## Performance
-
-Avoid unnecessarily expensive interfaces.
-
-Do not create large numbers of constantly running loops.
-
-Avoid updating UI every frame unless truly required.
-
-Do not repeatedly recreate UI objects when existing objects can be updated.
-
-Avoid excessive BlurEffect usage.
-
-Keep animations lightweight.
-
-Disconnect unused events where appropriate.
-
-## Style Matching
-
-Before designing new UI, inspect the game.
-
-Determine whether it is:
-
-- cartoon
-- competitive
-- realistic
-- simulator
-- arcade
-- horror
-- casual
-- social
-- futuristic
-
-Match the UI to that visual language.
-
-A cartoon fighting game should not receive the same interface as a tactical shooter.
-
-## Final Quality Check
-
-Before considering UI work finished, verify:
-
-Desktop layout works.
-
-Mobile layout works.
-
-Console navigation works.
-
-Nothing overlaps.
-
-Nothing is unintentionally off-screen.
-
-Text is readable.
-
-Buttons work.
-
-Animations feel smooth.
-
-Spacing is consistent.
-
-Icons are aligned.
-
-Important functionality was preserved.
-
-The UI matches the game.
-
-The result is visibly better than the previous version.
-
-If the redesign is not clearly an improvement, continue refining it.
-
-
-## Supporting Rules
-
-Use these files when relevant:
-
-- `rules/design.md` for hierarchy, spacing, typography, surfaces, and visual consistency.
-- `rules/responsive.md` for desktop, mobile, tablet, and console behavior.
-- `rules/interaction-motion.md` for button states, tweens, focus, feedback, and progress.
-- `rules/debugging.md` for auditing and repairing existing Roblox UI.
-- `rules/anti-slop.md` before final delivery to catch generic AI-generated UI patterns.
-- `styles/presets.md` when choosing a visual direction for a game genre.
-- `examples/prompts.md` for concise usage examples.
+## Instant fails
+
+- Emoji or Unicode symbols used as icons.
+- A purple-to-blue gradient nobody asked for.
+- Placeholder text, dead buttons, invented features or stats.
+- Hardcoded Robux prices.
+- A phone layout that is the desktop layout scaled down.
+- A window a gamepad cannot enter, navigate and leave (when the game supports gamepad).
+- A client that sends a price, reward or amount to the server.
+- Existing functionality broken or removed.
+- A claim of testing that did not happen.
+
+## Load only what the task needs
+
+| Task | Read |
+|---|---|
+| New UI or restyle | [art-direction.md](references/art-direction.md), [visual-system.md](references/visual-system.md), the matching file in [styles/](references/styles/index.md) |
+| HUD or window layout | [layout-responsive.md](references/layout-responsive.md), [screens.md](references/screens.md) |
+| A specific control | [components.md](references/components.md) |
+| Phone, gamepad, accessibility | [input-accessibility.md](references/input-accessibility.md) |
+| Animation, sound, reward moments | [motion-feedback.md](references/motion-feedback.md) |
+| Code structure, remotes, shop security | [architecture.md](references/architecture.md) |
+| Lag, memory, many items | [performance.md](references/performance.md) |
+| Something is broken | [debugging.md](references/debugging.md) |
+| Working through Roblox Studio MCP | [studio-mcp.md](references/studio-mcp.md) |
+| Newer engine features | [api-notes.md](references/api-notes.md) |
+| Final pass | [anti-slop.md](references/anti-slop.md) |
+
+If the user tells you not to test, do not test. Say in the report that nothing was run.
